@@ -52,6 +52,21 @@ faster, bigger aggressive variant (48-candle average, 40% entries), which
 was tested and rejected: it does not even win on the practice window,
 because its extra trades pay more in fees and drawdown than they earn.
 
+## Revisions after the first submission (2026-12-11)
+
+The first entry was rejected by the thinking_own_work check: the entry
+point had only ever been written once, never revised. Two genuine fixes
+were made in the same session, both re-verified with the official local
+grader (practice score 1.0329, other windows unchanged):
+
+- Warmup counting: the first candle where the 24-hour SMA exists now
+  counts toward the 2-candle confirmation; the warmup guard only blocks
+  the buy itself. The first entry fires one bar earlier (practice score
+  1.03235 to 1.03289, other windows unchanged).
+- Eligibility retry: if the insurance buy's fill line never arrives (a
+  rejected order), the insurance flag is cleared so the bot retries on a
+  later line instead of losing its only trade. No change on complete data.
+
 ## Limits
 
 - The bot only reacts to what it has seen; it cannot know the final

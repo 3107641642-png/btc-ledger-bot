@@ -90,6 +90,12 @@ class LedgerBot:
         side, amount, t0 = p
         if line["t"] != t0 + STEP_MS:
             del self.pend[asset]
+            # A rejected order must not strand the eligibility insurance:
+            # if this was the force buy, clear it so the bot retries on a
+            # later line instead of giving up its only trade forever.
+            if asset == self.force_asset:
+                self.force_outstanding = False
+                self.force_asset = None
             return
         open_ = int(line["open"])
         if side == "buy":
@@ -211,13 +217,15 @@ class LedgerBot:
             return {"action": "hold"}
         if sum(1 for q in self.qty.values() if q > 0) >= MAX_POS:
             return {"action": "hold"}
-        if len(self.hist[asset]) < SMA_N + 1:
-            return {"action": "hold"}
         sma = self._sma(asset)
         if sma is None:
             return {"action": "hold"}
 
         # Entry filters: consecutive closes above the SMA, and the SMA rising.
+        # The first candle where the SMA exists already counts toward the
+        # confirmation: the warmup guard below only blocks the buy itself,
+        # it must not discard that candle's vote (it used to, which delayed
+        # the first entry by one bar).
         if c * BPS > sma * (BPS + ENTER_BPS):
             self.above_count[asset] = self.above_count.get(asset, 0) + 1
         else:
@@ -227,6 +235,8 @@ class LedgerBot:
         if now is not None and ago is not None and now <= ago:
             self.above_count[asset] = 0
         if self.above_count.get(asset, 0) < CONFIRM_BARS:
+            return {"action": "hold"}
+        if len(self.hist[asset]) < SMA_N + 1:
             return {"action": "hold"}
         return self._buy(asset, t, BUY_PCT)
 
